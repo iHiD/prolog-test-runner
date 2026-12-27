@@ -25,8 +25,11 @@ fi
 # the pipe until it closes also reads the program's calls.
 if [ -n "${INTEROP_CALLS:-}" ]; then
     exec 9> "${INTEROP_CALLS}"
-    printf '@launched\tprograms.stdout\n' >&9
+    printf '@launched\tprograms.stdout\tprograms.structured_errors\n' >&9
 fi
 
+# program/report_errors.pl sends main.pl's errors to the caller as data.
+errors="$(cd "$(dirname "$0")/../program" && pwd)/report_errors.pl"
+
 cd "${1}"
-exec swipl -g main -t halt main.pl
+exec swipl -g main -t halt "${errors}" main.pl

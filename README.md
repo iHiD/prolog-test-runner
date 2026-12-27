@@ -53,7 +53,20 @@ The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named 
 The program's output, error output and exit code are SWI-Prolog's own.
 `bin/run-program-tests.sh` tests the script with the program in `program-tests/maze`, and `bin/run-tests-in-docker.sh` runs it after the golden tests.
 
-`bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's feature: `@launched`, then `programs.stdout`, separated by tabs.
+`bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's features: `@launched`, then `programs.stdout` and `programs.structured_errors`, separated by tabs.
+
+If `main.pl` has a syntax error, the runner sends `@error_raised` with the kind `syntax`, the line, the type `syntax_error`, Prolog's message, and `file`, `start_column` and `raw`.
+Prolog skips that clause and loads the rest, so a run can send other errors after it.
+If the program stops with an error that nothing catches, the runner sends `@error_raised` with the kind `runtime`, the line, the error's name (such as `evaluation_error`), Prolog's message, and `file`, `start_column` and `raw`.
+It then sends one `@error_frame_added` for each clause of `main.pl` that was running, innermost first, with the predicate, such as `boom/1`.
+The line and the column are those of the goal the clause was running.
+`raw` is the text Prolog prints, without the program's folder, Prolog's own frames and the numbers of unbound variables.
+
+`bin/run-program.sh` loads `program/report_errors.pl` before `main.pl`.
+Its `message_hook/3` sees each error before Prolog prints it, and Prolog still prints it.
+Its `prolog_exception_hook/5` keeps the stack of each error as it is raised, with each frame's clause and place in it, and the text of `main.pl` gives the goal at that place.
+A frame that last-call optimisation has removed isn't sent.
+A `main` that fails sends no error, and neither does the interop layer's stop with `halt/1`.
 
 [test-runners]: https://github.com/exercism/automated-tests/blob/master/docs/introduction.md
 [golden]: https://ro-che.info/articles/2017-12-04-golden-tests
