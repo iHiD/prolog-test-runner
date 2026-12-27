@@ -53,7 +53,20 @@ The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named 
 The program's output, error output and exit code are SWI-Prolog's own.
 `bin/run-program-tests.sh` tests the script with the program in `program-tests/maze`, and `bin/run-tests-in-docker.sh` runs it after the golden tests.
 
-`bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's feature: `@launched`, then `programs.stdout`, separated by tabs.
+`bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's features: `@launched`, then `programs.stdout` and `programs.executed_lines`, separated by tabs.
+
+While the program runs, the runner sends the line of each goal of `main.pl` before it runs, as `@line_started` and the line.
+Goals in a row on one line are one run of it.
+Once a goal succeeds, the runner sends each named variable it bound, as `@variable_changed`, the line, the name and the value as `print/1` writes it, cut to 100 characters.
+When a clause with named arguments starts, the runner sends the arguments its head bound, on the head's line.
+After 10,000 lines the runner sends `@lines_stopped` and the line, and the program carries on without being traced.
+
+`bin/run-program.sh` loads `program/trace_lines.pl` before `main.pl`.
+As `main.pl` loads, that file's `goal_expansion/4` wraps each goal that isn't a control structure, such as `,` or `->`, between a goal that sends its line and a goal that sends what it bound.
+Its `term_expansion/4` puts a goal that sends the arguments at the start of each clause's body.
+The positions of the goals in `main.pl` give their lines and the names of their variables.
+The interop layer's own expansion of a world call is made inside the wrapper, so the call still sends its line.
+A goal that Prolog only sees as data when the file loads, such as the goal in `G = move, call(G)`, isn't wrapped, but the goal that runs it is.
 
 [test-runners]: https://github.com/exercism/automated-tests/blob/master/docs/introduction.md
 [golden]: https://ro-che.info/articles/2017-12-04-golden-tests
