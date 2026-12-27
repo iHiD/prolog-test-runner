@@ -21,5 +21,12 @@ if [[ -z "${1:-}" ]]; then
   exit 1
 fi
 
+# The program inherits this open end of the calls pipe, so a caller that reads
+# the pipe until it closes also reads the program's calls.
+if [ -n "${INTEROP_CALLS:-}" ]; then
+    exec 9> "${INTEROP_CALLS}"
+    printf '@launched\tprograms.stdout\n' >&9
+fi
+
 cd "${1}"
 exec swipl -g main -t halt main.pl
