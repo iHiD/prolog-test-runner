@@ -25,3 +25,13 @@ docker run \
     --workdir /opt/test-runner \
     --entrypoint /opt/test-runner/bin/run-tests.sh \
     exercism/prolog-test-runner
+
+# Test bin/run-program.sh with the program that the image holds
+docker run \
+    --rm \
+    --network none \
+    --read-only \
+    --mount type=tmpfs,dst=/tmp \
+    --workdir /opt/test-runner \
+    --entrypoint /opt/test-runner/bin/run-program-tests.sh \
+    exercism/prolog-test-runner
