@@ -25,8 +25,12 @@ fi
 # the pipe until it closes also reads the program's calls.
 if [ -n "${INTEROP_CALLS:-}" ]; then
     exec 9> "${INTEROP_CALLS}"
-    printf '@launched\tprograms.stdout\n' >&9
+    printf '@launched\tprograms.stdout\tprograms.executed_lines\n' >&9
 fi
 
+# program/trace_lines.pl rewrites each goal of main.pl as it loads, so that
+# the goal sends its line and the variables it binds to the caller.
+trace="$(cd "$(dirname "$0")/../program" && pwd)/trace_lines.pl"
+
 cd "${1}"
-exec swipl -g main -t halt main.pl
+exec swipl -g main -t halt "${trace}" main.pl
