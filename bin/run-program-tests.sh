@@ -14,11 +14,12 @@ set -uo pipefail
 
 program_dir="$(realpath program-tests/maze)"
 # bin/run-program.sh sends this line before the program starts.
-launched=$'@launched\tprograms.stdout\n'
+launched=$'@launched\tprograms.stdout\tprograms.structured_errors\n'
 exit_code=0
 
-# Runs the program, answers each call with the next argument (or "ok" once
-# they run out), and compares the calls, the output and the exit code.
+# Runs the program in program_dir, answers each call with the next argument
+# (or "ok" once they run out), and compares the calls, the output and the exit
+# code. The expected output is a pattern, so "*" stands for any text.
 function check {
   local name="${1}" expected_calls="${2}" expected_output="${3}" expected_exit_code="${4}"
   shift 4
@@ -43,7 +44,7 @@ function check {
   actual_exit_code=$?
   output="$(cat "${work_dir}/output")"
 
-  if [[ "${calls}" == "${expected_calls}" && "${output}" == "${expected_output}" && "${actual_exit_code}" == "${expected_exit_code}" ]]; then
+  if [[ "${calls}" == "${expected_calls}" && "${output}" == ${expected_output} && "${actual_exit_code}" == "${expected_exit_code}" ]]; then
     echo "${name}: passed"
   else
     echo "${name}: failed"
@@ -69,5 +70,13 @@ check "an error reply stops the program with exit code 1" \
 check "a done reply stops the program with exit code 0" \
   "${launched}"$'program_started\t0\nmove\t4\n' "" 0 \
   'ok' 'done'
+
+program_dir="$(realpath program-tests/runtime-error)" check "an error that nothing catches is sent with its place and its stack" \
+  "${launched}"$'program_started\t0\nmove\t4\n@error_raised\truntime\t5\tevaluation_error\tArithmetic: evaluation error: `zero_divisor\'\tfile\tmain.pl\tstart_column\t5\traw\tERROR: [Thread main] -g main: Arithmetic: evaluation error: `zero_divisor\'\\nERROR: [Thread main] In:\\nERROR: [Thread main]   [13] _ is 3/0\\nERROR: [Thread main]   [12] boom(3) at main.pl:3\\nERROR: [Thread main] \\nERROR: [Thread main] Note: some frames are missing due to last-call optimization.\\nERROR: [Thread main] Re-run your program in debug mode (:- debug.) to get more detail.\n@error_frame_added\t5\tmain.pl\tboom/1\n' \
+  "*Arithmetic: evaluation error*" 2
+
+program_dir="$(realpath program-tests/syntax-error)" check "a syntax error is sent with its place" \
+  "${launched}"$'program_started\t0\n@error_raised\tsyntax\t5\tsyntax_error\tSyntax error: Operator expected\tfile\tmain.pl\tstart_column\t4\traw\tERROR: [Thread main] main.pl:5:4: Syntax error: Operator expected\n@error_raised\truntime\t\texistence_error\tUnknown procedure: main/1\\n  However, there are definitions for:\\n        main/0 [library(main)]\tfile\tmain.pl\traw\tERROR: [Thread main] -g main: Unknown procedure: main/1\\nERROR: [Thread main]   However, there are definitions for:\\nERROR: [Thread main]         main/0 [library(main)]\\nERROR: [Thread main] \\nERROR: [Thread main] In:\\nERROR: [Thread main]   [14] main([])\n' \
+  "*main.pl:5:4: Syntax error: Operator expected*" 2
 
 exit ${exit_code}
