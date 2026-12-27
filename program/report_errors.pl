@@ -73,7 +73,10 @@ report(init_goal_failed(Error, _), Lines) :-
     include(main_place, Stack, Places0),
     maplist(place, Places0, Places),
     (   Places = [place(Line, _, Column)|_]
-    ->  Details = [start_column, Column]
+    ->  (   integer(Column)
+        ->  Details = [start_column, Column]
+        ;   Details = []
+        )
     ;   Line = '',
         Details = []
     ),
@@ -155,7 +158,7 @@ main_place(frame(_, clause(Clause, _), _)) :-
 
 % The place of a frame is the goal its clause was running, which the
 % clause's text in main.pl gives. If the text can't be read, it is the line
-% the clause starts on.
+% the clause starts on, with no column.
 place(frame(_, clause(Clause, PC), Goal), place(Line, Function, Column)) :-
     clause_property(Clause, line_count(ClauseLine)),
     clause_property(Clause, file(File)),
@@ -170,7 +173,7 @@ place(frame(_, clause(Clause, PC), Goal), place(Line, Function, Column)) :-
         string_length(LastLine, Length),
         Column is Length + 1
     ;   Line = ClauseLine,
-        Column = 1
+        Column = none
     ).
 
 % The clause's body may have been rewritten as main.pl loaded, as the
