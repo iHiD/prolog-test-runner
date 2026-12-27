@@ -53,7 +53,15 @@ The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named 
 The program's output, error output and exit code are SWI-Prolog's own.
 `bin/run-program-tests.sh` tests the script with the program in `program-tests/maze`, and `bin/run-tests-in-docker.sh` runs it after the golden tests.
 
-`bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's feature: `@launched`, then `programs.stdout`, separated by tabs.
+`bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's features: `@launched`, then `programs.stdout` and `programs.stdout_per_line`, separated by tabs.
+
+Each print in `main.pl` reaches the caller as `@stdout_written`, with the line of the goal that printed it and the text, in order with the world's calls.
+The text goes to the pipe in place of the program's output.
+
+`bin/run-program.sh` loads `program/stdout_per_line.pl` before `main.pl`.
+As `main.pl` loads, that file's `goal_expansion/4` rewrites each goal that prints to the current output, such as `format/2`, `writeln/1` and `nl/0`, and each that names `user_output` as its stream.
+The rewritten goal runs the print inside `with_output_to/2` and sends its text as one event.
+A print in another file, and a print to a stream held in a variable, still go to the program's output.
 
 [test-runners]: https://github.com/exercism/automated-tests/blob/master/docs/introduction.md
 [golden]: https://ro-che.info/articles/2017-12-04-golden-tests
