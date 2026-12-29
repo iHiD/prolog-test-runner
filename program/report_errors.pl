@@ -164,7 +164,10 @@ place(frame(_, clause(Clause, PC), Goal), place(Line, Function, Column)) :-
     clause_property(Clause, file(File)),
     (   Goal = _:Head -> true ; Head = Goal ),
     (   callable(Head) -> functor(Head, Name, Arity), format(atom(Function), "~w/~w", [Name, Arity]) ; Function = '' ),
-    (   catch(goal_offset(Clause, PC, File, ClauseLine, Offset), _, fail)
+    (   catch(marked_line(Clause, PC, Marked), _, fail)
+    ->  Line = Marked,
+        Column = none
+    ;   catch(goal_offset(Clause, PC, File, ClauseLine, Offset), _, fail)
     ->  read_file_to_string(File, Text, [encoding(utf8)]),
         sub_string(Text, 0, Offset, _, Before),
         split_string(Before, "\n", "", Lines),
@@ -175,6 +178,26 @@ place(frame(_, clause(Clause, PC), Goal), place(Line, Function, Column)) :-
     ;   Line = ClauseLine,
         Column = none
     ).
+
+% program/trace_lines.pl puts a goal trace_lines:line(Line, _, _) in front
+% of each goal, which changes the body's shape. The line is then that of the
+% last such goal on the path to the goal in the compiled clause.
+marked_line(Clause, PC, Line) :-
+    integer(PC),
+    '$clause_term_position'(Clause, PC, Path),
+    clause(Head, Body, Clause),
+    marked_line_(Path, (Head :- Body), none, Line),
+    integer(Line).
+
+marked_line_([], _, Line, Line) :- !.
+marked_line_([N|Path], Term, Line0, Line) :-
+    compound(Term),
+    (   Term = (trace_lines:line(Marked, _, _), _)
+    ->  Line1 = Marked
+    ;   Line1 = Line0
+    ),
+    arg(N, Term, Arg),
+    marked_line_(Path, Arg, Line1, Line).
 
 % The clause's body may have been rewritten as main.pl loaded, as the
 % interop layer rewrites a world call. Such a rewrite keeps the body's shape,

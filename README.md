@@ -53,7 +53,7 @@ The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named 
 The program's output, error output and exit code are SWI-Prolog's own.
 `bin/run-program-tests.sh` tests the script with the program in `program-tests/maze`, and `bin/run-tests-in-docker.sh` runs it after the golden tests.
 
-`bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's features: `@launched`, then `programs.stdout` and `programs.executed_lines`, separated by tabs.
+`bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's features: `@launched`, then `programs.stdout`, `programs.executed_lines`, `programs.structured_errors` and `programs.stdout_per_line`, separated by tabs.
 
 While the program runs, the runner sends the line of each goal of `main.pl` before it runs, as `@line_started` and the line.
 Goals in a row on one line are one run of it.
@@ -67,6 +67,29 @@ Its `term_expansion/4` puts a goal that sends the arguments at the start of each
 The positions of the goals in `main.pl` give their lines and the names of their variables.
 The interop layer's own expansion of a world call is made inside the wrapper, so the call still sends its line.
 A goal that Prolog only sees as data when the file loads, such as the goal in `G = move, call(G)`, isn't wrapped, but the goal that runs it is.
+
+If `main.pl` has a syntax error, the runner sends `@error_raised` with the kind `syntax`, the line, the type `syntax_error`, Prolog's message, and `file`, `start_column` and `raw`.
+Prolog skips that clause and loads the rest, so a run can send other errors after it.
+If the program stops with an error that nothing catches, the runner sends `@error_raised` with the kind `runtime`, the line, the error's name (such as `evaluation_error`), Prolog's message, and `file`, `start_column` and `raw`.
+It then sends one `@error_frame_added` for each clause of `main.pl` that was running, innermost first, with the predicate, such as `boom/1`.
+The line and the column are those of the goal the clause was running.
+`raw` is the text Prolog prints, without the program's folder, Prolog's own frames and the numbers of unbound variables.
+
+`bin/run-program.sh` loads `program/report_errors.pl` before `main.pl`.
+Its `message_hook/3` sees each error before Prolog prints it, and Prolog still prints it.
+Its `prolog_exception_hook/5` keeps the stack of each error as it is raised, with each frame's clause and place in it, and the text of `main.pl` gives the goal at that place.
+A frame that last-call optimisation has removed isn't sent.
+A `main` that fails sends no error, and neither does the interop layer's stop with `halt/1`.
+
+Each print in `main.pl` reaches the caller as `@stdout_written`, with the line of the goal that printed it and the text, in order with the world's calls.
+The text goes to the pipe in place of the program's output.
+
+`bin/run-program.sh` loads `program/stdout_per_line.pl` before `main.pl`.
+As `main.pl` loads, that file's `goal_expansion/4` rewrites each goal that prints to the current output, such as `format/2`, `writeln/1` and `nl/0`, and each that names `user_output` as its stream.
+The rewritten goal runs the print inside `with_output_to/2` and sends its text as one event.
+A print in another file, and a print to a stream held in a variable, still go to the program's output.
+
+`bin/run-program.sh` loads `program/trace_lines.pl` first, so that its rewrite of each goal holds the other two files' rewrites. When a goal raises an error, `program/report_errors.pl` takes its line from the last `trace_lines:line/3` goal before it in the compiled clause, and sends no column.
 
 [test-runners]: https://github.com/exercism/automated-tests/blob/master/docs/introduction.md
 [golden]: https://ro-che.info/articles/2017-12-04-golden-tests
